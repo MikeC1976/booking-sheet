@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<title>Booking Sheet</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon.png"><meta name="theme-color" content="#12355b">
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;background:#f2f4f7;color:#1b2430;padding-bottom:90px}
+header{background:#12355b;color:#fff;padding:12px 14px;position:sticky;top:0;z-index:5}
+header h1{margin:0;font-size:18px}header small{opacity:.8}
+.card{background:#fff;margin:10px;padding:12px;border-radius:10px;box-shadow:0 1px 3px #0002}
+label{display:block;font-size:12px;color:#556;margin:8px 0 2px}
+input,select,textarea{width:100%;font:inherit;padding:10px;border:1px solid #b9c2cf;border-radius:8px;background:#fff}
+.g{display:grid;gap:8px}.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:1fr 1fr 1fr}
+button{font:inherit;padding:12px 14px;border:0;border-radius:8px;background:#12355b;color:#fff}
+button.s{background:#e3e8ef;color:#12355b}button.r{background:#fff;color:#b00020;border:1px solid #b00020}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.chips button{padding:6px 10px;font-size:13px;background:#e3e8ef;color:#12355b}
+.row{border-left:5px solid #12355b}.row.SKIP{border-color:#e0a800}.row.DEAD{border-color:#c0392b}.row.NOTE{border-color:#888}
+.warn{color:#b00020;font-size:13px;margin-top:4px}
+.bar{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #ccd;padding:10px;display:flex;gap:8px}
+.bar button{flex:1}
+pre{white-space:pre-wrap;font-size:12px;background:#f2f4f7;padding:8px;border-radius:6px}
+</style></head><body>
+<header><h1>Booking Sheet</h1><small>Works offline. Everything is saved on this phone.</small></header>
+
+<div class="card">
+ <div class="g g2">
+  <div><label>Job (e.g. J00000 JobName)</label><input id="job" placeholder="J00000 JobName"></div>
+  <div><label>Date</label><input id="date" type="date"></div>
+  <div><label>Julian day</label><input id="day" inputmode="numeric"></div>
+  <div><label>Data file (e.g. 263pp, 263th)</label><input id="file" autocapitalize="none" placeholder="263pp"></div>
+ </div>
+ <div class="warn" id="hdrwarn"></div>
+</div>
+
+<div id="rows"></div>
+<div class="card"><button style="width:100%" id="add">+ Add row</button>
+<div style="font-size:12px;color:#556;margin-top:8px">
+HC = hand carry or NO DIG range (write the reason, e.g. HC PIPELINE; NO DIG is sent as HC). Nothing is deleted; a Nav12 point in the range becomes a question on the map. SKIP = vibe skip (source files, TH). DEAD = receiver not usable (PP). DELNAV = delete Nav12 data range. DELFIRST = delete 1st shot. LINE = other-type line surveyed (S10 on a PP file). CHK = check shot. NOTE = something a person must look at.</div></div>
+
+<div class="card"><b>Saved sheets on this phone</b><div id="saved"></div>
+<button class="s" id="new" style="margin-top:8px">Start a new sheet</button></div>
+
+<div class="bar"><button id="send">Send / save CSV</button></div>
+<div class="card" id="out" style="display:none"><b>CSV</b><pre id="csv"></pre>
+<button class="s" id="copy">Copy text</button> <button class="s" id="mail">Email text</button></div>
+
+<script>
+const ACTIONS=['SKIP','DEAD','HC','DELNAV','DELFIRST','LINE','CHK','NOTE'];
+const REASONS=['VIBE SKIPS PIPELINE','VIBE SKIPS TROFF','VIBE SKIPS FENCE','VIBE SKIPS ROAD','HC PIPELINE','HC TREES','DELETE NAV12 DATA','DELETE 1st SHOT'];
+const $=id=>document.getElementById(id);
+let S=load();
+function blank(){return{id:Date.now(),job:(S&&S.job)||'',date:new Date().toISOString().slice(0,10),day:'',file:'',rows:[]}}
+function load(){try{return JSON.parse(localStorage.getItem('bk_cur'))||null}catch(e){return null}}
+function all(){try{return JSON.parse(localStorage.getItem('bk_all'))||{}}catch(e){return{}}}
+function save(){localStorage.setItem('bk_cur',JSON.stringify(S));const a=all();a[S.id]=S;localStorage.setItem('bk_all',JSON.stringify(a));renderSaved()}
+function julian(d){const t=new Date(d+'T00:00:00Z'),s=new Date(Date.UTC(t.getUTCFullYear(),0,0));return Math.round((t-s)/864e5)}
+if(!S)S=blank();
+function hdr(){$('job').value=S.job;$('date').value=S.date;$('day').value=S.day||julian(S.date);$('file').value=S.file}
+['job','date','day','file'].forEach(k=>$(k).addEventListener('input',()=>{S[k]=$(k).value.trim();if(k=='date'){S.day=String(julian(S.date));$('day').value=S.day}
+ if(k=='file'&&!S.day)S.day=String(julian(S.date));save();render()}));
+function type(){const f=(S.file||'').toLowerCase();return f.endsWith('th')?'S':f.endsWith('pp')?'R':''}
+function rowWarn(r){const t=type();const a=r.action;
+ if(t=='R'&&a=='SKIP'&&!/^S/i.test(r.line))return'A receiver cannot be skipped - use DEAD (SKIP is only for a source line such as S2).';
+ if(t=='S'&&a=='DEAD')return'Source file: use SKIP, not DEAD.';
+ if(!r.line)return'Line needed.';
+ if(a!='NOTE'&&a!='LINE'&&!r.from)return'From station needed.';
+ if(a=='LINE'&&!/^[SR]\d+$/i.test(r.line))return'LINE rows need the letter, e.g. S10.';
+ if(a!='LINE'&&r.line&&!/^[RS]?\d+$/i.test(r.line))return'Line should be a number (R11 -> 11).';return''}
+function render(){
+ $('hdrwarn').textContent=(S.file&&!type())?'File name does not end in pp or th - check.':'';
+ const c=$('rows');c.innerHTML='';
+ S.rows.forEach((r,i)=>{const d=document.createElement('div');d.className='card row '+r.action;
+  d.innerHTML=`<div class="g g3"><div><label>Line</label><input data-k="line" value="${esc(r.line)}" autocapitalize="characters"></div>
+  <div><label>From</label><input data-k="from" inputmode="numeric" value="${esc(r.from)}"></div>
+  <div><label>To (blank = same)</label><input data-k="to" inputmode="numeric" value="${esc(r.to)}"></div></div>
+  <label>Action</label><select data-k="action">${ACTIONS.map(a=>`<option${a==r.action?' selected':''}>${a}</option>`).join('')}</select>
+  <label>Reason / comment</label><input data-k="comment" value="${esc(r.comment)}" autocapitalize="characters">
+  <div class="chips">${REASONS.map(x=>`<button type="button" data-chip="${x}">${x}</button>`).join('')}</div>
+  <div class="warn">${rowWarn(r)}</div>
+  <div style="margin-top:8px"><button class="r" data-del="1">Delete row</button></div>`;
+  d.querySelectorAll('[data-k]').forEach(el=>el.addEventListener('input',()=>{r[el.dataset.k]=el.value;save();
+   if(el.dataset.k=='action'){render()}else d.querySelector('.warn').textContent=rowWarn(r)}));
+  d.querySelectorAll('[data-chip]').forEach(b=>b.onclick=()=>{r.comment=b.dataset.chip;save();render()});
+  d.querySelector('[data-del]').onclick=()=>{if(confirm('Delete this row?')){S.rows.splice(i,1);save();render()}};
+  c.appendChild(d)});
+}
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}
+$('add').onclick=()=>{const last=S.rows[S.rows.length-1];
+ S.rows.push({line:'',from:'',to:'',action:last?last.action:(type()=='R'?'DEAD':'SKIP'),comment:last?last.comment:''});save();render();window.scrollTo(0,document.body.scrollHeight)};
+function q(v){v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+function csvText(){const L=['day,file,line,from,to,action,comment'];
+ S.rows.forEach(r=>{if(!r.line&&!r.from&&!r.comment)return;
+  const to=r.to||r.from;L.push([S.day,(S.file||'').toLowerCase(),r.line.replace(/^[RS](?=\d)/i,r.action=='LINE'?'$&':''),r.from,to,r.action,(r.comment||'').toUpperCase().replace(/\bNO[ -]?DIG\b/g,'HC')].map(q).join(','))});
+ return L.join('\r\n')+'\r\n'}
+function fname(){const j=(S.job||'job').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_|_$/g,'');return `${j}_booking_${(S.file||'sheet').toLowerCase()}.csv`}
+function problems(){const p=[];if(!S.job)p.push('Enter the job name.');if(!S.file)p.push('Enter the data file.');if(!S.day)p.push('Enter the day.');
+ S.rows.forEach((r,i)=>{const w=rowWarn(r);if(w)p.push('Row '+(i+1)+': '+w)});return p}
+$('send').onclick=async()=>{const p=problems();if(p.length&&!confirm('Check these:\n\n'+p.join('\n')+'\n\nSend anyway?'))return;
+ const txt=csvText();$('csv').textContent=txt;$('out').style.display='block';
+ const f=new File([txt],fname(),{type:'text/csv'});
+ try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:fname(),text:'Booking sheet '+(S.job||'')+' '+(S.file||'')});return}}catch(e){if(e.name=='AbortError')return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=fname();document.body.appendChild(a);a.click();a.remove();
+ $('out').scrollIntoView()};
+$('copy').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText($('csv').textContent).then(()=>alert('Copied'))};
+$('mail').onclick=()=>{location.href='mailto:?subject='+encodeURIComponent(`${S.job} booking sheet ${S.file}`)+'&body='+encodeURIComponent($('csv').textContent)};
+function renderSaved(){const a=all(),el=$('saved');el.innerHTML='';
+ Object.values(a).sort((x,y)=>y.id-x.id).forEach(s=>{const b=document.createElement('button');b.className='s';b.style.cssText='display:block;width:100%;margin-top:6px;text-align:left';
+  b.textContent=`${s.date}  ${s.file||'(no file)'}  - ${s.rows.length} rows`+(s.id==S.id?'  (open)':'');
+  b.onclick=()=>{S=s;save();hdr();render()};el.appendChild(b)})}
+$('new').onclick=()=>{S=blank();save();hdr();render();window.scrollTo(0,0)};
+hdr();render();save();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
