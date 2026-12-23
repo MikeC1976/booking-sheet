@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-<title>Booking Sheet</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon.png"><meta name="theme-color" content="#12355b">
+<title>Booking Sheet</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#12355b">
 <style>
 *{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;background:#f2f4f7;color:#1b2430;padding-bottom:90px}
 header{background:#12355b;color:#fff;padding:12px 14px;position:sticky;top:0;z-index:5}
@@ -19,8 +19,13 @@ button.s{background:#e3e8ef;color:#12355b}button.r{background:#fff;color:#b00020
 .bar{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #ccd;padding:10px;display:flex;gap:8px}
 .bar button{flex:1}
 pre{white-space:pre-wrap;font-size:12px;background:#f2f4f7;padding:8px;border-radius:6px}
+
+#inst{background:#fff7d6;border-bottom:2px solid #e0a800;padding:10px 14px;display:none}
+#inst b{display:block;margin-bottom:4px}#inst button{width:100%;margin-top:6px}#inst ol{margin:6px 0 0 18px;padding:0;font-size:14px}
+#off{font-size:12px;margin-top:4px}
 </style></head><body>
-<header><h1>Booking Sheet</h1><small>Works offline. Everything is saved on this phone.</small></header>
+<header><h1>Booking Sheet</h1><small>Works offline. Everything is saved on this phone.</small><div id="off"></div></header>
+<div id="inst"></div>
 
 <div class="card">
  <div class="g g2">
@@ -109,5 +114,29 @@ function renderSaved(){const a=all(),el=$('saved');el.innerHTML='';
   b.onclick=()=>{S=s;save();hdr();render()};el.appendChild(b)})}
 $('new').onclick=()=>{S=blank();save();hdr();render();window.scrollTo(0,0)};
 hdr();render();save();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+
+(function(){
+ const box=document.getElementById('inst'),off=document.getElementById('off');
+ const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+ const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ const inApp=/FBAN|FBAV|Instagram|Line\/|MicroMessenger|; wv\)|GSA\/|Outlook|Teams|CriOS.*Gmail/i.test(ua);
+ let dp=null;
+ function show(){if(standalone){box.style.display='none';return}
+  box.style.display='block';
+  if(ios){const safari=/Safari/.test(ua)&&!/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua)&&!inApp;
+   box.innerHTML='<b>Install this app on your iPhone</b>'+(safari?'<ol><li>Tap the <b style="display:inline">Share</b> button (square with an arrow) at the bottom of Safari.</li><li>Scroll down and tap <b style="display:inline">Add to Home Screen</b>.</li><li>Tap Add. Open the app from your home screen.</li></ol>':'<ol><li>Open this page in <b style="display:inline">Safari</b> (copy the web address and paste it into Safari).</li><li>Then Share, Add to Home Screen.</li></ol>')}
+  else if(dp){box.innerHTML='<b>Install this app on your phone</b>Works offline once installed.<button id="ib">Install app</button>';document.getElementById('ib').onclick=async()=>{dp.prompt();await dp.userChoice;dp=null;show()}}
+  else if(inApp){box.innerHTML='<b>Open this page in Chrome to install it</b><ol><li>Tap the menu (three dots) and choose <b style="display:inline">Open in browser</b> or <b style="display:inline">Open in Chrome</b>.</li><li>Then Chrome menu, Install app (or Add to Home screen).</li></ol>'}
+  else{box.innerHTML='<b>Install this app on your phone</b><ol><li>Use <b style="display:inline">Chrome</b>. Tap the menu (three dots, top right).</li><li>Tap <b style="display:inline">Install app</b> (or <b style="display:inline">Add to Home screen</b>).</li><li>Open it from your home screen.</li></ol>'}}
+ addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;show()});
+ addEventListener('appinstalled',()=>{box.style.display='none'});
+ show();
+ function ready(){off.textContent='\u2713 Ready to use offline'}
+ function notReady(){off.textContent='Not saved for offline yet - keep this page open with signal'}
+ if('serviceWorker' in navigator){notReady();
+  navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(async()=>{
+   const ks=await caches.keys();let ok=false;for(const k of ks){if(await (await caches.open(k)).match('./index.html'))ok=true}
+   ok?ready():setTimeout(async()=>{(await caches.keys()).length?ready():0},2500)}).catch(()=>{off.textContent='Offline use not available in this browser'})}
+ else off.textContent='Offline use not available in this browser';
+})();
 </script></body></html>
