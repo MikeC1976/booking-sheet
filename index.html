@@ -126,8 +126,18 @@ hdr();render();save();
   if(ios){const safari=/Safari/.test(ua)&&!/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua)&&!inApp;
    box.innerHTML='<b>Install this app on your iPhone</b>'+(safari?'<ol><li>Tap the <b style="display:inline">Share</b> button (square with an arrow) at the bottom of Safari.</li><li>Scroll down and tap <b style="display:inline">Add to Home Screen</b>.</li><li>Tap Add. Open the app from your home screen.</li></ol>':'<ol><li>Open this page in <b style="display:inline">Safari</b> (copy the web address and paste it into Safari).</li><li>Then Share, Add to Home Screen.</li></ol>')}
   else if(dp){box.innerHTML='<b>Install this app on your phone</b>Works offline once installed.<button id="ib">Install app</button>';document.getElementById('ib').onclick=async()=>{dp.prompt();await dp.userChoice;dp=null;show()}}
-  else if(inApp){box.innerHTML='<b>Open this page in Chrome to install it</b><ol><li>Tap the menu (three dots) and choose <b style="display:inline">Open in browser</b> or <b style="display:inline">Open in Chrome</b>.</li><li>Then Chrome menu, Install app (or Add to Home screen).</li></ol>'}
-  else{box.innerHTML='<b>Install this app on your phone</b><ol><li>Use <b style="display:inline">Chrome</b>. Tap the menu (three dots, top right).</li><li>Tap <b style="display:inline">Install app</b> (or <b style="display:inline">Add to Home screen</b>).</li><li>Open it from your home screen.</li></ol>'}}
+  else{const android=/Android/.test(ua),sam=/SamsungBrowser/.test(ua),chrome=/Chrome\//.test(ua)&&!sam&&!/EdgA|OPR|Firefox/.test(ua)&&!inApp;
+   const url=location.href.split('#')[0].replace(/\/index\.html$/,'/');
+   let s='<b>Install this app on your phone</b>';
+   if(sam)s+='<ol><li>Tap the menu button (three lines, bottom right).</li><li>Tap <b style="display:inline">Add page to</b>, then <b style="display:inline">Home screen</b>.</li><li>Open it from your home screen.</li></ol>';
+   else if(chrome)s+='<ol><li>Tap the Chrome menu (three dots, top right of Chrome).</li><li>Tap <b style="display:inline">Install app</b> (or <b style="display:inline">Add to Home screen</b>).</li><li>Open it from your home screen.</li></ol>';
+   else s+='This page is not open in a browser that can install it (it may be inside a camera or scanner viewer).';
+   if(android&&!chrome)s+='<button id="oc">Open in Chrome</button>';
+   s+='<button id="cl" class="s">Copy link</button><div id="cm" style="font-size:13px;margin-top:6px"></div>';
+   box.innerHTML=s;
+   const oc=document.getElementById('oc');if(oc)oc.onclick=()=>{location.href='intent://'+url.replace(/^https?:\/\//,'')+'#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(url)+';end'};
+   document.getElementById('cl').onclick=()=>{const m=document.getElementById('cm');const ok=()=>m.textContent='Link copied. Open Chrome, paste it in the address bar and go.';
+    if(navigator.clipboard)navigator.clipboard.writeText(url).then(ok,()=>m.textContent=url);else m.textContent=url}}}
  addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;show()});
  addEventListener('appinstalled',()=>{box.style.display='none'});
  show();
