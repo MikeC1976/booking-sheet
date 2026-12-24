@@ -23,8 +23,13 @@ pre{white-space:pre-wrap;font-size:12px;background:#f2f4f7;padding:8px;border-ra
 #inst{background:#fff7d6;border-bottom:2px solid #e0a800;padding:10px 14px;display:none}
 #inst b{display:block;margin-bottom:4px}#inst button{width:100%;margin-top:6px}#inst ol{margin:6px 0 0 18px;padding:0;font-size:14px}
 #off{font-size:12px;margin-top:4px}
+.seg{display:flex;gap:6px}.seg button{flex:1;background:#e3e8ef;color:#12355b;border:2px solid #b9c2cf;font-weight:600}.seg button.on{background:#12355b;color:#fff;border-color:#12355b}
+#ctbox.need{background:#fff0f0;border:2px solid #b00020;border-radius:8px;padding:6px}
+#upd{display:none;background:#12355b;color:#fff;padding:10px 14px;position:sticky;top:0;z-index:9}#upd button{background:#fff;color:#12355b;margin-left:8px;padding:6px 12px}
+#ver{opacity:.6;font-size:11px;margin-top:2px}
 </style></head><body>
-<header><h1>Booking Sheet</h1><small>Works offline. Everything is saved on this phone.</small><div id="off"></div></header>
+<header><h1>Booking Sheet</h1><small>Works offline. Everything is saved on this phone.</small><div id="off"></div><div id="ver"></div></header>
+<div id="upd">An update is ready. <button id="updb">Reload now</button></div>
 <div id="inst"></div>
 
 <div class="card">
@@ -33,7 +38,8 @@ pre{white-space:pre-wrap;font-size:12px;background:#f2f4f7;padding:8px;border-ra
   <div><label>Date</label><input id="date" type="date"></div>
   <div><label>Julian day</label><input id="day" inputmode="numeric"></div>
   <div><label>Data file (e.g. 263MC)</label><input id="file" autocapitalize="none" placeholder="263MC"></div>
-  <div style="grid-column:1/3"><label>This file records</label><select id="ctype"><option value="">- choose -</option><option value="R">Receivers</option><option value="S">Sources</option><option value="B">Both</option></select></div>
+  <div id="ctbox" style="grid-column:1/3"><label><b>What does this file record?</b> (required)</label>
+   <div class="seg"><button type="button" data-ct="R">Receivers</button><button type="button" data-ct="S">Sources</button><button type="button" data-ct="B">Both</button></div></div>
  </div>
  <div class="warn" id="hdrwarn"></div>
  <div style="font-size:13px;color:#556;margin-top:8px">Add one entry for each point you want the office to know about, in the order you do them. You do not need to know where a run ends: put START on the first point and END on the last when you get there.</div>
@@ -45,12 +51,19 @@ pre{white-space:pre-wrap;font-size:12px;background:#f2f4f7;padding:8px;border-ra
 <div class="card"><b>Saved sheets on this phone</b><div id="saved"></div>
 <button class="s" id="new" style="margin-top:8px">Start a new sheet</button></div>
 
+<div id="verf" style="text-align:center;font-size:12px;color:#556;padding:6px 0 14px"></div>
 <div class="bar"><button id="send">Send / save CSV</button></div>
-<div class="card" id="out" style="display:none"><b>What will be sent</b><div id="prev" style="font-size:14px;margin-top:6px"></div>
+<div class="card" id="out" style="display:none"><b>Send it</b>
+<div style="margin:6px 0">File name: <b id="fnm"></b></div>
+<button id="saveb" style="width:100%;margin-bottom:6px">Save file to Downloads (keeps this name)</button>
+<button class="s" id="shareb" style="width:100%">Email / share (the phone may rename the file; the office renames it)</button>
+<div id="savedmsg" style="font-size:13px;margin-top:6px;color:#1a6b2f"></div>
+<b style="display:block;margin-top:10px">What will be sent</b><div id="prev" style="font-size:14px;margin-top:6px"></div>
 <b style="display:block;margin-top:10px">CSV</b><pre id="csv"></pre>
-<button class="s" id="again">Send again</button> <button class="s" id="copy">Copy text</button> <button class="s" id="mail">Email text</button></div>
+<button class="s" id="copy">Copy text</button> <button class="s" id="mail">Email text</button></div>
 
 <script>
+const APP_VERSION='7',APP_DATE='24 Dec 2026';
 const EV=[['Run',[['FRP','FRP - first point of a run'],['LRP','LRP - last point of a run']]],
 ['Hand carry',[['HC START','HC START - first hand carry point'],['HC END','HC END - last hand carry point'],['HC','HC - single hand carry point (or range)']]],
 ['Vibe skip (sources)',[['SKIP START','SKIP START - first skipped station'],['SKIP END','SKIP END - last skipped station'],['SKIP','SKIP - single station (or range)']]],
@@ -77,8 +90,9 @@ function julian(d){const t=new Date(d+'T00:00:00Z'),s=new Date(Date.UTC(t.getUTC
 if(!S)S=blank();
 // migrate every saved sheet too (nothing is lost on update)
 (function(){const a=all();let ch=false;Object.keys(a).forEach(k=>{if(!a[k].v||a[k].v<2){a[k]=migrate(a[k]);ch=true}});if(ch)localStorage.setItem('bk_all',JSON.stringify(a))})();
-function hdr(){$('ctype').value=S.ctype||'';$('job').value=S.job;$('date').value=S.date;$('day').value=S.day||julian(S.date);$('file').value=S.file}
-$('ctype').addEventListener('change',()=>{S.ctype=$('ctype').value;save();render()});
+function hdr(){setCT();$('job').value=S.job;$('date').value=S.date;$('day').value=S.day||julian(S.date);$('file').value=S.file}
+function setCT(){document.querySelectorAll('[data-ct]').forEach(b=>b.classList.toggle('on',b.dataset.ct===(S.ctype||'')));$('ctbox').classList.toggle('need',!S.ctype&&!!(S.job||S.file||S.rows.length))}
+document.querySelectorAll('[data-ct]').forEach(b=>b.addEventListener('click',()=>{S.ctype=b.dataset.ct;save();setCT();render()}));
 ['job','date','day','file'].forEach(k=>$(k).addEventListener('input',()=>{S[k]=$(k).value.trim();if(k=='date'){S.day=String(julian(S.date));$('day').value=S.day}
  if(k=='file'&&!S.day)S.day=String(julian(S.date));save();render()}));
 function ftype(){return S.ctype||''}
@@ -94,7 +108,7 @@ function rowWarn(r){const t=ftype(),ev=r.event,p=parseLine(r.line);
  if(/^(SKIP|DEAD|HC|DELETE|NOTE)/.test(ev)&&!(r.comment||'').trim())return'Please add the reason in the comment.';
  return''}
 function render(){
- $('hdrwarn').textContent=(S.file&&!ftype())?'Choose what this file records (receivers, sources or both).':'';
+ setCT();$('hdrwarn').textContent='';
  const c=$('rows');c.innerHTML='';
  S.rows.forEach((r,i)=>{const d=document.createElement('div');d.className='card row';
   const noL=NOLINE.includes(r.event);
@@ -159,21 +173,23 @@ function compile(){const T=ftype(),rows=[],prev=[];const open={};
  function unp(e,why){const p=parseLine(e.line),a=num(e.station);
   R(p?p.n:'',a,a,'NOTE',why+' - '+e.event+' '+(e.comment||''));P('QUESTION: '+e.event+' line '+(p?p.n:'?')+' '+(a==null?'?':a)+' has '+why.replace(/^.* with no /,'no ').replace('station missing','no station')+' (the office will ask)')}
  return{rows,prev}}
-function csvText(){const c=compile();const L=['day,file,line,from,to,action,comment'];
+function csvText(){const c=compile();const L=['day,file,line,from,to,action,comment,'+q('job='+(S.job||''))+','+q('datafile='+(S.file||'').toLowerCase())];
  c.rows.forEach(r=>L.push([S.day,(S.file||'').toLowerCase(),r.line,r.from,r.to,r.action,r.comment].map(q).join(',')));
  return{csv:L.join('\r\n')+'\r\n',prev:c.prev}}
 function fname(){const j=(S.job||'job').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_|_$/g,'');return `${j}_booking_${(S.file||'sheet').toLowerCase()}.csv`}
 function problems(){const p=[];if(!S.job)p.push('Enter the job name.');if(!S.file)p.push('Enter the data file.');if(!ftype())p.push('Choose what this file records (receivers, sources or both).');if(!S.day)p.push('Enter the day.');
  S.rows.forEach((r,i)=>{const w=rowWarn(r);if(w)p.push('Point '+(i+1)+': '+w)});return p}
 let lastFile=null;
-async function sendIt(){const f=lastFile;
+function saveIt(){const a=document.createElement('a');a.href=URL.createObjectURL(lastFile);a.download=fname();document.body.appendChild(a);a.click();a.remove();$('savedmsg').textContent='Saved to your Downloads as '+fname()+'. Attach it from there (it keeps this name).'}
+async function shareIt(){const f=lastFile;
  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:fname(),text:'Booking sheet '+(S.job||'')+' '+(S.file||'')});return}}catch(e){if(e.name=='AbortError')return}
- const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=fname();document.body.appendChild(a);a.click();a.remove()}
+ saveIt()}
 function showOut(){const o=csvText();$('csv').textContent=o.csv;$('prev').innerHTML=o.prev.length?o.prev.map(x=>'<div'+(x.startsWith('QUESTION')?' style="color:#b00020"':'')+'>'+esc(x)+'</div>').join(''):'Nothing yet.';
- $('out').style.display='block';lastFile=new File([o.csv],fname(),{type:'text/csv'})}
-$('send').onclick=async()=>{const p=problems();if(p.length&&!confirm('Check these:\n\n'+p.join('\n')+'\n\nSend anyway?'))return;
- showOut();await sendIt();$('out').scrollIntoView()};
-$('again').onclick=sendIt;
+ $('fnm').textContent=fname();$('savedmsg').textContent='';$('out').style.display='block';lastFile=new File([o.csv],fname(),{type:'text/csv'})}
+$('send').onclick=()=>{if(!ftype()){$('ctbox').classList.add('need');window.scrollTo(0,0);alert('Choose what this file records: Receivers, Sources or Both.');return}
+ const p=problems();if(p.length&&!confirm('Check these:\n\n'+p.join('\n')+'\n\nSend anyway?'))return;
+ showOut();$('out').scrollIntoView()};
+$('saveb').onclick=saveIt;$('shareb').onclick=shareIt;
 $('copy').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText($('csv').textContent).then(()=>alert('Copied'))};
 $('mail').onclick=()=>{location.href='mailto:?subject='+encodeURIComponent(`${S.job} booking sheet ${S.file}`)+'&body='+encodeURIComponent($('csv').textContent)};
 function renderSaved(){const a=all(),el=$('saved');el.innerHTML='';
@@ -213,6 +229,10 @@ hdr();render();save();
  show();
  function ready(){off.textContent='\u2713 Ready to use offline'}
  function notReady(){off.textContent='Not saved for offline yet - keep this page open with signal'}
+ $('ver').textContent='version '+APP_VERSION+' · '+APP_DATE;$('verf').textContent='Booking Sheet · version '+APP_VERSION+' · '+APP_DATE;
+ function showUpd(){$('upd').style.display='block'}
+ $('updb').onclick=async()=>{try{for(const k of await caches.keys())await caches.delete(k);const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs)await r.unregister()}catch(e){}location.reload()};
+ fetch('index.html?u='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/APP_VERSION='(\d+)'/);if(m&&m[1]!==APP_VERSION)showUpd()}).catch(()=>{});
  if('serviceWorker' in navigator){notReady();
   navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(async()=>{
    const ks=await caches.keys();let ok=false;for(const k of ks){if(await (await caches.open(k)).match('./index.html'))ok=true}
