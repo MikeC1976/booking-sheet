@@ -46,7 +46,6 @@ pre{white-space:pre-wrap;font-size:12px;background:#f2f4f7;padding:8px;border-ra
 
 <div class="bar"><button id="send">Send / save CSV</button></div>
 <div class="card" id="out" style="display:none"><b>What will be sent</b><div id="prev" style="font-size:14px;margin-top:6px"></div>
-<label style="margin-top:10px"><input type="checkbox" id="incl" style="width:auto"> Also send FRP, LRP and OS entries (they come up as questions on the office map)</label>
 <b style="display:block;margin-top:10px">CSV</b><pre id="csv"></pre>
 <button class="s" id="again">Send again</button> <button class="s" id="copy">Copy text</button> <button class="s" id="mail">Email text</button></div>
 
@@ -55,7 +54,7 @@ const EV=[['Run',[['FRP','FRP - first point of a run'],['LRP','LRP - last point 
 ['Hand carry',[['HC START','HC START - first hand carry point'],['HC END','HC END - last hand carry point'],['HC','HC - single hand carry point (or range)']]],
 ['Vibe skip (sources)',[['SKIP START','SKIP START - first skipped station'],['SKIP END','SKIP END - last skipped station'],['SKIP','SKIP - single station (or range)']]],
 ['Dead (receivers)',[['DEAD START','DEAD START - first dead station'],['DEAD END','DEAD END - last dead station'],['DEAD','DEAD - single station (or range)']]],
-['Delete, check, other',[['DELETE','DELETE - delete this station (Nav12 shot)'],['DELETE 1st SHOT','DELETE 1st SHOT - shot twice, drop the first'],['CHK','CHK - check shot (line and station not needed)'],['OS','OS - offset more than 1 m along the line'],['NOTE','NOTE - anything else the office should look at']]]];
+['Delete, check, other',[['DELETE','DELETE - delete this station (Nav12 shot)'],['DELETE 1st SHOT','DELETE 1st SHOT - shot twice, drop the first'],['DELETE 2nd SHOT','DELETE 2nd SHOT - shot twice, drop the second'],['KEEP 1st SHOT','KEEP 1st SHOT - shot twice, keep the first'],['KEEP 2nd SHOT','KEEP 2nd SHOT - shot twice, keep the second'],['CHK','CHK - check shot (line and station not needed)'],['OS','OS - offset more than 1 m along the line'],['NOTE','NOTE - anything else the office should look at']]]];
 const REASONS=['PIPELINE','TREES','ROAD','CREEK','CULVERT','FENCE','TROFF','FLOODWAY','CH','DAM'];
 const $=id=>document.getElementById(id);
 const NOLINE=['CHK','NOTE'];
@@ -69,7 +68,7 @@ function migrate(s){if(!s)return s;if(s.v>=2)return s;
 function load(){try{return migrate(JSON.parse(localStorage.getItem('bk_cur')))}catch(e){return null}}
 function all(){try{return JSON.parse(localStorage.getItem('bk_all'))||{}}catch(e){return{}}}
 let S=load();
-function blank(){return{v:2,id:Date.now(),job:(S&&S.job)||'',date:new Date().toISOString().slice(0,10),day:'',file:'',rows:[],incl:false}}
+function blank(){return{v:2,id:Date.now(),job:(S&&S.job)||'',date:new Date().toISOString().slice(0,10),day:'',file:'',rows:[]}}
 function save(){localStorage.setItem('bk_cur',JSON.stringify(S));const a=all();a[S.id]=S;localStorage.setItem('bk_all',JSON.stringify(a));renderSaved()}
 function julian(d){const t=new Date(d+'T00:00:00Z'),s=new Date(Date.UTC(t.getUTCFullYear(),0,0));return Math.round((t-s)/864e5)}
 if(!S)S=blank();
@@ -136,6 +135,9 @@ function compile(){const T=ftype(),rows=[],prev=[];const open={};
   if(kind.length){R(ln,lo,hi,kind[1],com);P(kind[1]+' line '+ln+' '+lo+(hi!=lo?'-'+hi:'')+(com?' ('+one(com)+')':''));return}
   if(ev=='DELETE'){R(ln,lo,hi,'DELNAV',com);P('DELETE Nav12 shot(s) line '+ln+' '+lo+(hi!=lo?'-'+hi:''));return}
   if(ev=='DELETE 1st SHOT'){R(ln,lo,hi,'DELFIRST',com);P('DELETE 1st SHOT line '+ln+' '+lo);return}
+  if(ev=='DELETE 2nd SHOT'){R(ln,lo,hi,'DELSECOND',com);P('DELETE 2nd SHOT line '+ln+' '+lo+' (only if shot exactly twice)');return}
+  if(ev=='KEEP 1st SHOT'){R(ln,lo,hi,'KEEPFIRST',com);P('KEEP 1st SHOT line '+ln+' '+lo+' (only if shot exactly twice)');return}
+  if(ev=='KEEP 2nd SHOT'){R(ln,lo,hi,'KEEPSECOND',com);P('KEEP 2nd SHOT line '+ln+' '+lo+' (only if shot exactly twice)');return}
   if(ev=='CHK'){R(ln,lo==null?'':lo,lo==null?'':hi,'CHK',com);P('CHECK '+(ln?'line '+ln+' ':'')+(lo!=null?lo+' ':'')+one(com));return}
   if(ev=='NOTE'){R(ln,lo==null?'':lo,lo==null?'':hi,'NOTE',com);P('NOTE '+(ln?'line '+ln+' ':'')+(lo!=null?lo+' ':'')+one(com));return}
   if(ev=='FRP'||ev=='LRP'){
@@ -146,8 +148,8 @@ function compile(){const T=ftype(),rows=[],prev=[];const open={};
     const a=num(st.station),b=num(e.station);if(a==null||b==null){unp(e,'station missing');delete open[key];return}
     R(L+ln,Math.min(a,b),Math.max(a,b),'LINE',(st.comment||com||((L=='S'?'SOURCE':'RECEIVER')+' LINE '+L+ln)));
     P((L=='S'?'SOURCE':'RECEIVER')+' line '+L+ln+' '+Math.min(a,b)+'-'+Math.max(a,b)+' surveyed in this file');delete open[key];return}
-   if(S.incl){R(ln,lo,hi,'NOTE',ev+(com?' '+com:''));P(ev+' line '+ln+' '+lo+' (sent as a note)')}else P('(not sent: '+ev+' line '+ln+' '+lo+')');return}
-  if(ev=='OS'){if(S.incl){R(ln,lo,hi,'NOTE','OS '+com);P('OS line '+ln+' '+lo+' (sent as a note)')}else P('(not sent: OS line '+ln+' '+lo+')');return}
+   R(ln,lo,hi,ev,com||ev);P(ev+' line '+ln+' '+lo+(com&&com.toUpperCase()!=ev?' ('+one(com)+')':''));return}
+  if(ev=='OS'){R(ln,lo,hi,'OS',com||'OS');P('OS line '+ln+' '+lo+(com?' ('+one(com)+')':''));return}
  });
  Object.values(open).forEach(e=>unp(e,e.event.endsWith('START')?'START with no END':'FRP with no LRP'));
  function unp(e,why){const p=parseLine(e.line),a=num(e.station);
@@ -164,11 +166,10 @@ async function sendIt(){const f=lastFile;
  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:fname(),text:'Booking sheet '+(S.job||'')+' '+(S.file||'')});return}}catch(e){if(e.name=='AbortError')return}
  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=fname();document.body.appendChild(a);a.click();a.remove()}
 function showOut(){const o=csvText();$('csv').textContent=o.csv;$('prev').innerHTML=o.prev.length?o.prev.map(x=>'<div'+(x.startsWith('QUESTION')?' style="color:#b00020"':'')+'>'+esc(x)+'</div>').join(''):'Nothing yet.';
- $('incl').checked=!!S.incl;$('out').style.display='block';lastFile=new File([o.csv],fname(),{type:'text/csv'})}
+ $('out').style.display='block';lastFile=new File([o.csv],fname(),{type:'text/csv'})}
 $('send').onclick=async()=>{const p=problems();if(p.length&&!confirm('Check these:\n\n'+p.join('\n')+'\n\nSend anyway?'))return;
  showOut();await sendIt();$('out').scrollIntoView()};
 $('again').onclick=sendIt;
-$('incl').onchange=()=>{S.incl=$('incl').checked;save();showOut()};
 $('copy').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText($('csv').textContent).then(()=>alert('Copied'))};
 $('mail').onclick=()=>{location.href='mailto:?subject='+encodeURIComponent(`${S.job} booking sheet ${S.file}`)+'&body='+encodeURIComponent($('csv').textContent)};
 function renderSaved(){const a=all(),el=$('saved');el.innerHTML='';
