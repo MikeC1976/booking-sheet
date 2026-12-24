@@ -32,7 +32,8 @@ pre{white-space:pre-wrap;font-size:12px;background:#f2f4f7;padding:8px;border-ra
   <div><label>Job (e.g. J00000 JobName)</label><input id="job" placeholder="J00000 JobName"></div>
   <div><label>Date</label><input id="date" type="date"></div>
   <div><label>Julian day</label><input id="day" inputmode="numeric"></div>
-  <div><label>Data file (e.g. 263pp, 263th)</label><input id="file" autocapitalize="none" placeholder="263pp"></div>
+  <div><label>Data file (e.g. 263MC)</label><input id="file" autocapitalize="none" placeholder="263MC"></div>
+  <div style="grid-column:1/3"><label>This file records</label><select id="ctype"><option value="">- choose -</option><option value="R">Receivers</option><option value="S">Sources</option><option value="B">Both</option></select></div>
  </div>
  <div class="warn" id="hdrwarn"></div>
  <div style="font-size:13px;color:#556;margin-top:8px">Add one entry for each point you want the office to know about, in the order you do them. You do not need to know where a run ends: put START on the first point and END on the last when you get there.</div>
@@ -58,7 +59,8 @@ const EV=[['Run',[['FRP','FRP - first point of a run'],['LRP','LRP - last point 
 const REASONS=['PIPELINE','TREES','ROAD','CREEK','CULVERT','FENCE','TROFF','FLOODWAY','CH','DAM'];
 const $=id=>document.getElementById(id);
 const NOLINE=['CHK','NOTE'];
-function migrate(s){if(!s)return s;if(s.v>=2)return s;
+function migrate(s){if(!s)return s;if(!s.ctype){const f=(s.file||'').toLowerCase();s.ctype=f.endsWith('th')?'S':f.endsWith('pp')?'R':''}
+ if(s.v>=2)return s;
  s.rows=[].concat(...(s.rows||[]).map(r=>{if(r.event)return[r];
   if(r.action=='LINE'){const c=r.comment||('SOURCE LINE '+r.line);return[{line:r.line,station:r.from||'',to:'',event:'FRP',comment:c},{line:r.line,station:(r.to||r.from)||'',to:'',event:'LRP',comment:''}]}const to=r.to&&r.to!==r.from?r.to:'';
   const ev={SKIP:'SKIP',DEAD:'DEAD',HC:'HC',DELNAV:'DELETE',DELFIRST:'DELETE 1st SHOT',CHK:'CHK',NOTE:'NOTE',LINE:'FRP'}[r.action]||'NOTE';
@@ -68,16 +70,18 @@ function migrate(s){if(!s)return s;if(s.v>=2)return s;
 function load(){try{return migrate(JSON.parse(localStorage.getItem('bk_cur')))}catch(e){return null}}
 function all(){try{return JSON.parse(localStorage.getItem('bk_all'))||{}}catch(e){return{}}}
 let S=load();
-function blank(){return{v:2,id:Date.now(),job:(S&&S.job)||'',date:new Date().toISOString().slice(0,10),day:'',file:'',rows:[]}}
+function blank(){return{v:2,id:Date.now(),job:(S&&S.job)||'',date:localDate(),day:'',file:'',rows:[]}}
 function save(){localStorage.setItem('bk_cur',JSON.stringify(S));const a=all();a[S.id]=S;localStorage.setItem('bk_all',JSON.stringify(a));renderSaved()}
+function localDate(){const n=new Date(),p=x=>String(x).padStart(2,'0');return n.getFullYear()+'-'+p(n.getMonth()+1)+'-'+p(n.getDate())}
 function julian(d){const t=new Date(d+'T00:00:00Z'),s=new Date(Date.UTC(t.getUTCFullYear(),0,0));return Math.round((t-s)/864e5)}
 if(!S)S=blank();
 // migrate every saved sheet too (nothing is lost on update)
 (function(){const a=all();let ch=false;Object.keys(a).forEach(k=>{if(!a[k].v||a[k].v<2){a[k]=migrate(a[k]);ch=true}});if(ch)localStorage.setItem('bk_all',JSON.stringify(a))})();
-function hdr(){$('job').value=S.job;$('date').value=S.date;$('day').value=S.day||julian(S.date);$('file').value=S.file}
+function hdr(){$('ctype').value=S.ctype||'';$('job').value=S.job;$('date').value=S.date;$('day').value=S.day||julian(S.date);$('file').value=S.file}
+$('ctype').addEventListener('change',()=>{S.ctype=$('ctype').value;save();render()});
 ['job','date','day','file'].forEach(k=>$(k).addEventListener('input',()=>{S[k]=$(k).value.trim();if(k=='date'){S.day=String(julian(S.date));$('day').value=S.day}
  if(k=='file'&&!S.day)S.day=String(julian(S.date));save();render()}));
-function ftype(){const f=(S.file||'').toLowerCase();return f.endsWith('th')?'S':f.endsWith('pp')?'R':''}
+function ftype(){return S.ctype||''}
 function parseLine(v){const m=String(v||'').trim().match(/^([RS])?\s*(\d+)$/i);return m?{L:(m[1]||'').toUpperCase(),n:m[2]}:null}
 function num(v){v=String(v||'').trim();return /^\d+$/.test(v)?parseInt(v,10):null}
 function rowWarn(r){const t=ftype(),ev=r.event,p=parseLine(r.line);
@@ -90,7 +94,7 @@ function rowWarn(r){const t=ftype(),ev=r.event,p=parseLine(r.line);
  if(/^(SKIP|DEAD|HC|DELETE|NOTE)/.test(ev)&&!(r.comment||'').trim())return'Please add the reason in the comment.';
  return''}
 function render(){
- $('hdrwarn').textContent=(S.file&&!ftype())?'File name does not end in pp or th - check.':'';
+ $('hdrwarn').textContent=(S.file&&!ftype())?'Choose what this file records (receivers, sources or both).':'';
  const c=$('rows');c.innerHTML='';
  S.rows.forEach((r,i)=>{const d=document.createElement('div');d.className='card row';
   const noL=NOLINE.includes(r.event);
@@ -141,7 +145,7 @@ function compile(){const T=ftype(),rows=[],prev=[];const open={};
   if(ev=='CHK'){R(ln,lo==null?'':lo,lo==null?'':hi,'CHK',com);P('CHECK '+(ln?'line '+ln+' ':'')+(lo!=null?lo+' ':'')+one(com));return}
   if(ev=='NOTE'){R(ln,lo==null?'':lo,lo==null?'':hi,'NOTE',com);P('NOTE '+(ln?'line '+ln+' ':'')+(lo!=null?lo+' ':'')+one(com));return}
   if(ev=='FRP'||ev=='LRP'){
-   if(L&&T&&L!==T){ // a line of the OTHER type surveyed in this crew file -> LINE row
+   if(L&&T&&T!='B'&&L!==T){ // a line of the OTHER type surveyed in this crew file -> LINE row
     const key='LINE|'+e.line.toUpperCase();
     if(ev=='FRP'){if(open[key])unp(open[key],'FRP with no LRP');open[key]=e;return}
     const st=open[key];if(!st){unp(e,'LRP with no FRP');return}
@@ -159,7 +163,7 @@ function csvText(){const c=compile();const L=['day,file,line,from,to,action,comm
  c.rows.forEach(r=>L.push([S.day,(S.file||'').toLowerCase(),r.line,r.from,r.to,r.action,r.comment].map(q).join(',')));
  return{csv:L.join('\r\n')+'\r\n',prev:c.prev}}
 function fname(){const j=(S.job||'job').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_|_$/g,'');return `${j}_booking_${(S.file||'sheet').toLowerCase()}.csv`}
-function problems(){const p=[];if(!S.job)p.push('Enter the job name.');if(!S.file)p.push('Enter the data file.');if(!S.day)p.push('Enter the day.');
+function problems(){const p=[];if(!S.job)p.push('Enter the job name.');if(!S.file)p.push('Enter the data file.');if(!ftype())p.push('Choose what this file records (receivers, sources or both).');if(!S.day)p.push('Enter the day.');
  S.rows.forEach((r,i)=>{const w=rowWarn(r);if(w)p.push('Point '+(i+1)+': '+w)});return p}
 let lastFile=null;
 async function sendIt(){const f=lastFile;
