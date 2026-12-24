@@ -63,13 +63,13 @@ pre{white-space:pre-wrap;font-size:12px;background:#f2f4f7;padding:8px;border-ra
 <button class="s" id="copy">Copy text</button> <button class="s" id="mail">Email text</button></div>
 
 <script>
-const APP_VERSION='7',APP_DATE='24 Dec 2026';
+const APP_VERSION='8',APP_DATE='24 Dec 2026';
 const EV=[['Run',[['FRP','FRP - first point of a run'],['LRP','LRP - last point of a run']]],
 ['Hand carry',[['HC START','HC START - first hand carry point'],['HC END','HC END - last hand carry point'],['HC','HC - single hand carry point (or range)']]],
 ['Vibe skip (sources)',[['SKIP START','SKIP START - first skipped station'],['SKIP END','SKIP END - last skipped station'],['SKIP','SKIP - single station (or range)']]],
 ['Dead (receivers)',[['DEAD START','DEAD START - first dead station'],['DEAD END','DEAD END - last dead station'],['DEAD','DEAD - single station (or range)']]],
 ['Delete, check, other',[['DELETE','DELETE - delete this station (Nav12 shot)'],['DELETE 1st SHOT','DELETE 1st SHOT - shot twice, drop the first'],['DELETE 2nd SHOT','DELETE 2nd SHOT - shot twice, drop the second'],['KEEP 1st SHOT','KEEP 1st SHOT - shot twice, keep the first'],['KEEP 2nd SHOT','KEEP 2nd SHOT - shot twice, keep the second'],['CHK','CHK - check shot (line and station not needed)'],['OS','OS - offset more than 1 m along the line'],['NOTE','NOTE - anything else the office should look at']]]];
-const REASONS=['PIPELINE','TREES','ROAD','CREEK','CULVERT','FENCE','TROFF','FLOODWAY','CH','DAM'];
+const REASONS=['PIPELINE','TREES','ROAD','CREEK','CULVERT','FENCE','TROUGH','FLOODWAY','CH','DAM','TERRAIN'];
 const $=id=>document.getElementById(id);
 const NOLINE=['CHK','NOTE'];
 function migrate(s){if(!s)return s;if(!s.ctype){const f=(s.file||'').toLowerCase();s.ctype=f.endsWith('th')?'S':f.endsWith('pp')?'R':''}
