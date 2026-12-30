@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-<title>Booking Sheet</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#12355b">
+<title>Seismic Booking</title><meta name="apple-mobile-web-app-title" content="Seismic Booking"><meta name="application-name" content="Seismic Booking"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#12355b">
 <style>
 *{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;background:#f2f4f7;color:#1b2430;padding-bottom:90px}
 header{background:#12355b;color:#fff;padding:12px 14px;position:sticky;top:0;z-index:5}
@@ -28,7 +28,7 @@ pre{white-space:pre-wrap;font-size:12px;background:#f2f4f7;padding:8px;border-ra
 #upd{display:none;background:#12355b;color:#fff;padding:10px 14px;position:sticky;top:0;z-index:9}#upd button{background:#fff;color:#12355b;margin-left:8px;padding:6px 12px}
 #ver{opacity:.6;font-size:11px;margin-top:2px}
 </style></head><body>
-<header><h1>Booking Sheet</h1><small>Works offline. Everything is saved on this phone.</small><div id="off"></div><div id="ver"></div></header>
+<header><h1>Seismic Booking</h1><small>Works offline. Everything is saved on this phone.</small><div id="off"></div><div id="ver"></div></header>
 <div id="upd">An update is ready. <button id="updb">Reload now</button></div>
 <div id="inst"></div>
 
@@ -63,7 +63,7 @@ pre{white-space:pre-wrap;font-size:12px;background:#f2f4f7;padding:8px;border-ra
 <button class="s" id="copy">Copy text</button> <button class="s" id="mail">Email text</button></div>
 
 <script>
-const APP_VERSION='8',APP_DATE='24 Dec 2026';
+const APP_VERSION='9',APP_DATE='30 Dec 2026';
 const EV=[['Run',[['FRP','FRP - first point of a run'],['LRP','LRP - last point of a run']]],
 ['Hand carry',[['HC START','HC START - first hand carry point'],['HC END','HC END - last hand carry point'],['HC','HC - single hand carry point (or range)']]],
 ['Vibe skip (sources)',[['SKIP START','SKIP START - first skipped station'],['SKIP END','SKIP END - last skipped station'],['SKIP','SKIP - single station (or range)']]],
@@ -229,7 +229,7 @@ hdr();render();save();
  show();
  function ready(){off.textContent='\u2713 Ready to use offline'}
  function notReady(){off.textContent='Not saved for offline yet - keep this page open with signal'}
- $('ver').textContent='version '+APP_VERSION+' · '+APP_DATE;$('verf').textContent='Booking Sheet · version '+APP_VERSION+' · '+APP_DATE;
+ $('ver').textContent='version '+APP_VERSION+' · '+APP_DATE;$('verf').textContent='Seismic Booking · version '+APP_VERSION+' · '+APP_DATE;
  function showUpd(){$('upd').style.display='block'}
  $('updb').onclick=async()=>{try{for(const k of await caches.keys())await caches.delete(k);const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs)await r.unregister()}catch(e){}location.reload()};
  fetch('index.html?u='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=t.match(/APP_VERSION='(\d+)'/);if(m&&m[1]!==APP_VERSION)showUpd()}).catch(()=>{});

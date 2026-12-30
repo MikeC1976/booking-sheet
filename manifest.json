@@ -1,6 +1,6 @@
 {
- "name": "Booking Sheet",
- "short_name": "Booking",
+ "name": "Seismic Booking",
+ "short_name": "Seismic Booking",
  "start_url": "./index.html",
  "scope": "./",
  "display": "standalone",

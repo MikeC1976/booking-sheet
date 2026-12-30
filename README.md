@@ -1,6 +1,6 @@
-# Booking Sheet
+# Seismic Booking
 
-Offline booking sheet app for survey crews. Open https://mikec1976.github.io/booking-sheet/ on a phone while you have signal, then:
+Seismic Booking is an offline booking sheet app for survey crews. Open https://mikec1976.github.io/booking-sheet/ on a phone while you have signal, then:
 
 - **Android (Chrome):** menu, Install app.
 - **iPhone (Safari):** Share, Add to Home Screen.
